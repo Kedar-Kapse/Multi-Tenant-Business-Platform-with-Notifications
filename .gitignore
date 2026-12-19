@@ -65,3 +65,7 @@ structure nots/
 # Large binaries / tools
 # ========================
 Zipkin/
+
+# Local credentials and personal Claude Code settings (never commit)
+deploy/creads.txt
+.claude/settings.local.json
