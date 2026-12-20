@@ -2,6 +2,7 @@ package com.kedar.kapse.business_service.controller;
 
 import com.kedar.kapse.business_service.entity.Invoice;
 import com.kedar.kapse.business_service.repository.InvoiceRepository;
+import com.kedar.kapse.platform_core.dto.RecordPaymentRequest;
 import com.kedar.kapse.platform_core.security.CurrentUser;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -86,17 +87,25 @@ public class InvoiceController {
     /** Staff record a payment received (full, or partial with "amount"). */
     @PatchMapping("/{id}/pay")
     @PreAuthorize(STAFF)
-    public Invoice recordPayment(@PathVariable UUID id, @RequestBody(required = false) Map<String, String> body) {
+    public Invoice recordPayment(@PathVariable UUID id, @RequestBody(required = false) RecordPaymentRequest body) {
         Invoice inv = repo.findById(id).orElseThrow(() -> new EntityNotFoundException("Invoice not found"));
         if ("PAID".equals(inv.getStatus())) throw new IllegalStateException("Invoice is already paid");
-        Map<String, String> b = body != null ? body : Map.of();
-        String method = b.getOrDefault("paymentMethod", "CASH").toUpperCase();
+        RecordPaymentRequest b = body != null ? body : new RecordPaymentRequest();
+        if (b.isAmountSent() && b.getAmount() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "amount must be a number. Leave it out to pay the full amount due");
+        }
+        if (b.isPaymentMethodSent() && b.getPaymentMethod() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "paymentMethod must not be null. Leave it out to use CASH");
+        }
+        String method = b.getPaymentMethod() != null ? b.getPaymentMethod().toUpperCase() : "CASH";
         if (!METHODS.contains(method)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown payment method " + method);
         }
         BigDecimal alreadyPaid = inv.getPaidAmount() != null ? inv.getPaidAmount() : BigDecimal.ZERO;
         BigDecimal due = inv.getAmount().subtract(alreadyPaid);
-        BigDecimal pay = b.containsKey("amount") ? new BigDecimal(b.get("amount")) : due;
+        BigDecimal pay = b.getAmount() != null ? b.getAmount() : due;
         if (pay.compareTo(BigDecimal.ZERO) <= 0 || pay.compareTo(due) > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment must be between 0 and " + due);
         }
