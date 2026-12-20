@@ -21,10 +21,11 @@ import java.lang.annotation.Target;
  *
  * PROCESSING:
  *   IsAuthorizeAspect intercepts methods annotated with @IsAuthorize and:
- *   1. Checks if the user is a platform admin -> bypass
- *   2. Calls IamRestApiProvider.searchPermissionByRoleName() to fetch role composites
- *   3. Verifies the required permission exists in the composites
- *   4. Throws AccessDeniedException if the check fails
+ *   1. Not logged in (no token / anonymous) -> NotAuthenticatedException -> 401
+ *   2. Checks if the user is a platform admin -> bypass
+ *   3. Calls IamRestApiProvider.searchPermissionByRoleName() to fetch role composites
+ *   4. Verifies the required permission exists in the composites
+ *   5. Throws AccessDeniedException -> 403 if the check fails
  */
 @Target({ElementType.METHOD, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
