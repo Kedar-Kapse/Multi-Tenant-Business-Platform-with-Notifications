@@ -3,6 +3,7 @@ package com.kedar.kapse.platform_core.exception;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -133,6 +134,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleNoResource(NoResourceFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(buildBody(HttpStatus.NOT_FOUND, "Not Found", "No such endpoint"));
+    }
+
+    // Not logged in (no token, or only the anonymous login): 401 "log in first", not 403.
+    // Catches ONLY NotAuthenticatedException, so other security errors keep their current answers.
+    @ExceptionHandler(NotAuthenticatedException.class)
+    public ResponseEntity<Map<String, Object>> handleNotAuthenticated(NotAuthenticatedException ex) {
+        log.warn("Not authenticated: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(buildBody(HttpStatus.UNAUTHORIZED, "Unauthorized",
+                        "You must be logged in to perform this action."));
     }
 
     // @PreAuthorize denials: "you are logged in but not allowed" is 403, not a server error.

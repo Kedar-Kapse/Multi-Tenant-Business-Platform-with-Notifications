@@ -109,6 +109,13 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Tests only (JUnit 5, Mockito, AssertJ, MockMvc) — not shipped with the library -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <build>
