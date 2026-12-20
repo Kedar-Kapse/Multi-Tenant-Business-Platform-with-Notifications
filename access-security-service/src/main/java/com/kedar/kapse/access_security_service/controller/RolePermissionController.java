@@ -125,7 +125,11 @@ public class RolePermissionController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Built-in role '" + roleName + "' cannot be deleted");
         }
 
-        keycloakAdmin.realm(realm).roles().deleteRole(roleName);
+        try {
+            keycloakAdmin.realm(realm).roles().deleteRole(roleName);
+        } catch (jakarta.ws.rs.NotFoundException e) {
+            throw new jakarta.persistence.EntityNotFoundException("Role '" + roleName + "' not found");
+        }
         log.info("Deleted role '{}' from realm '{}'", roleName, realm);
         auditService.recordByCurrentUser(AuditEntityType.ROLE, roleName, AuditAction.ROLE_DELETED, null);
     }
