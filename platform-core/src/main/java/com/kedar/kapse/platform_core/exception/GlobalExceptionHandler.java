@@ -22,6 +22,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -158,20 +159,26 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, Object>> handleRuntime(RuntimeException ex) {
-        String msg = ex.getMessage();
-        log.error("Runtime error: {} — {}", ex.getClass().getSimpleName(), msg, ex);
-        String safeMsg = (msg != null && msg.length() <= 300) ? msg
-                : "An internal error occurred. Please try again.";
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(buildBody(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", safeMsg));
+        return internalError(ex);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex) {
-        log.error("Unexpected error: {} — {}", ex.getClass().getSimpleName(), ex.getMessage(), ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(buildBody(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
-                        "An unexpected error occurred. Please contact support if this persists."));
+        return internalError(ex);
+    }
+
+    /**
+     * 500: never send the exception text to the caller — it can show class names, internal URLs,
+     * SQL or Keycloak details. The caller gets a short errorId (also inside the message, so screens
+     * that show "message" show it too); the log gets the same errorId with the full stack trace.
+     */
+    private ResponseEntity<Map<String, Object>> internalError(Exception ex) {
+        String errorId = UUID.randomUUID().toString().substring(0, 8);
+        log.error("Unhandled error [errorId={}]: {} — {}", errorId, ex.getClass().getSimpleName(), ex.getMessage(), ex);
+        Map<String, Object> body = buildBody(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
+                "Something went wrong on our side. Please try again, or contact support with reference " + errorId + ".");
+        body.put("errorId", errorId);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 
     private Map<String, Object> buildBody(HttpStatus status, String error, String message) {
